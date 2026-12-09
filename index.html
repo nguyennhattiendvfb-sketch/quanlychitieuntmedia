@@ -6,7 +6,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0d6efd">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="manifest" href="manifest.json">
 <style>
@@ -70,7 +69,7 @@ input{width:100%;padding:11px;border-radius:10px;border:1px solid var(--line);ba
     <span id="st"></span>
     <div class="stl-act">
       <button id="btnInstall" style="display:none">📲 Cài app</button>
-      <button id="gear">⚙ Đồng bộ Google Sheet</button>
+      <button id="gear">⚙ Đồng bộ</button>
     </div>
   </div>
   <div class="sum">
@@ -87,7 +86,7 @@ input{width:100%;padding:11px;border-radius:10px;border:1px solid var(--line);ba
 <div class="modal" id="md">
   <div class="box">
     <div class="tg"><button id="tOut" class="on out">Chi tiêu</button><button id="tIn" class="in">Thu nhập</button></div>
-    <label>Tên khoản (tự nhập)</label>
+    <label>Tên khoản</label>
     <input id="fn" placeholder="VD: Ăn uống, Đi lại, Bán hàng..." maxlength="60">
     <div class="chips" id="chips"></div>
     <label>Số tiền (đ)</label>
@@ -100,28 +99,29 @@ input{width:100%;padding:11px;border-radius:10px;border:1px solid var(--line);ba
 
 <div class="modal" id="sm">
   <div class="box">
-    <label>Link Apps Script (kết thúc bằng /exec)</label>
+    <label>Link Apps Script (/exec)</label>
     <input id="su" placeholder="https://script.google.com/macros/s/.../exec">
-    <label>Mật khẩu (giống KEY trong Apps Script)</label>
-    <input id="sk" type="password" placeholder="mật khẩu của bạn">
-    <div class="hint">Nhập cùng link và mật khẩu này trên điện thoại và máy tính là hai nơi dùng chung một dữ liệu. Để trống link rồi Lưu nếu muốn tắt đồng bộ.</div>
+    <label>Mật khẩu</label>
+    <input id="sk" type="password" placeholder="14102010">
+    <div class="hint">Dùng chung link và mật khẩu trên mọi thiết bị.</div>
     <div class="row"><button class="cc" id="sc">Đóng</button><button class="sv" id="ss">Lưu &amp; đồng bộ</button></div>
   </div>
 </div>
 
 <script>
 (function(){
-var KEY='ntm_chitieu_v2',DK='ntm_dels_v2',CK='ntm_cfg_v2';
+// DÁN LINK /exec MỚI CỦA BẠN VÀO ĐÂY:
+var SHEET_URL = 'https://script.google.com/macros/s/AKfycbzzTLLDPq9qTlHjfwrP8lkpyMPRI4PjFZ-2WbOYCE_EmT_5pKRfgpjyEDpGpNIjTjk/exec';
+var SHEET_KEY = '14102010';
+
+var KEY='ntm_ct_items_v3',DK='ntm_ct_dels_v3',CK='ntm_ct_cfg_v3';
 function ld(k,d){try{var v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}}
 function sv(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 
-var SHEET_URL='https://script.google.com/macros/s/AKfycbySIxrD8MYqW4rAuERN-sPxwNtj3w0WjsZX4IgFOqONkfIm7J2LH-LW36fVrQbblGPN/exec';
-var SHEET_KEY='14102010';
-
-var items=ld(KEY,[]),dels=ld(DK,[]),savedCfg=ld(CK,null),type='out';
-var cfg=(savedCfg&&savedCfg.url)?savedCfg:(SHEET_URL?{url:SHEET_URL,key:SHEET_KEY}:{url:'',key:''});
-if(!savedCfg&&SHEET_URL){items.forEach(function(x){x.p=1})}
-if(!items.length){var old=ld('ntm_chitieu_v1',[]);if(old.length){items=old.map(function(x){x.id=String(x.id);return x})}}
+var items=ld(KEY,[]),dels=ld(DK,[]),saved=ld(CK,null),type='out';
+var hasDefaultUrl=SHEET_URL.indexOf('https://script.google.com/')===0;
+var cfg=saved||(hasDefaultUrl?{url:SHEET_URL,key:SHEET_KEY}:{url:'',key:''});
+if(!saved&&hasDefaultUrl){items.forEach(function(x){x.p=1})}
 
 function save(){sv(KEY,items);sv(DK,dels)}
 var $=function(i){return document.getElementById(i)};
@@ -134,7 +134,6 @@ function icon(it){for(var i=0;i<ICONS.length;i++)if(ICONS[i][0].test(it.name))re
 function sums(prefix){var a=0,b=0;items.forEach(function(x){if(x.date.indexOf(prefix)===0){x.type==='in'?a+=x.amount:b+=x.amount}});return[a,b]}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 
-/* ---------- Đồng bộ Google Sheet ---------- */
 var busy=false,again=false;
 function setSt(t){$('st').textContent=t}
 
@@ -144,18 +143,15 @@ function api(body){
     redirect:'follow',
     headers:{'Content-Type':'text/plain;charset=utf-8'},
     body:JSON.stringify(Object.assign({key:cfg.key},body))
-  })
-  .then(function(r){return r.text()})
-  .then(function(txt){
-    var j;
-    try{j=JSON.parse(txt)}catch(e){throw new Error('Phản hồi không phải JSON')}
-    if(!j.ok)throw new Error(j.error||'Lỗi từ Script');
+  }).then(function(r){return r.text()}).then(function(txt){
+    var j=JSON.parse(txt);
+    if(!j.ok)throw new Error(j.error||'Lỗi API');
     return j;
   });
 }
 
 function sync(){
-  if(!cfg.url){setSt('Chưa kết nối Google Sheet');return Promise.resolve()}
+  if(!cfg.url){setSt('Chưa cấu hình Sheet');return Promise.resolve()}
   if(busy){again=true;return Promise.resolve()}
   busy=true;setSt('Đang đồng bộ…');
   var chain=Promise.resolve();
@@ -187,21 +183,24 @@ function sync(){
     }).then(function(r){return r.text()});
   }).then(function(txt){
     var j=JSON.parse(txt);
-    if(!j.ok)throw new Error(j.error||'Lỗi tải dữ liệu');
-    var sv_=j.items.filter(function(x){return dels.indexOf(x.id)<0}),have={};
-    sv_.forEach(function(x){have[x.id]=1});
-    items=sv_.concat(items.filter(function(x){return x.p&&!have[x.id]}));
+    if(!j.ok)throw new Error(j.error||'Lỗi đọc Sheet');
+    var pending=items.filter(function(x){return x.p});
+    var pendingMap={};
+    pending.forEach(function(x){pendingMap[x.id]=1});
+    var remote=j.items.filter(function(x){return dels.indexOf(x.id)<0&&!pendingMap[x.id]});
+    items=remote.concat(pending);
     save();render();
-    var n=new Date();setSt('Đã đồng bộ ✓ '+p2(n.getHours())+':'+p2(n.getMinutes()));
+    var n=new Date();
+    setSt('Đã đồng bộ ✓ '+p2(n.getHours())+':'+p2(n.getMinutes()));
   }).catch(function(err){
-    setSt('Lỗi: '+(err.message||'kiểm tra link/mật khẩu'));
+    render();
+    setSt('Lỗi đồng bộ: '+(err.message||'kiểm tra link/key'));
   }).then(function(){
     busy=false;
     if(again){again=false;sync()}
   });
 }
 
-/* ---------- Giao diện ---------- */
 function render(){
   var y=view.getFullYear(),m=view.getMonth(),last=new Date(y,m+1,0).getDate();
   $('mt').innerHTML=p2(m+1)+'/'+y+'<small>(01/'+p2(m+1)+' – '+last+'/'+p2(m+1)+')</small>';
@@ -217,6 +216,7 @@ function render(){
   $('cal').innerHTML=h;
   renderDay();
 }
+
 function renderDay(){
   var d=new Date(sel+'T00:00:00'),w=['CN','T2','T3','T4','T5','T6','T7'][d.getDay()];
   $('dl').textContent=p2(d.getDate())+'/'+p2(d.getMonth()+1)+'/'+d.getFullYear()+' ('+w+')';
@@ -225,6 +225,7 @@ function renderDay(){
   var L=items.filter(function(x){return x.date===sel});
   $('list').innerHTML=L.length?L.map(function(x){return'<div class="it"><div class="ic">'+icon(x)+'</div><div class="nm">'+esc(x.name)+'</div><b class="'+x.type+'">'+(x.type==='in'?'+':'-')+fmt(x.amount)+'</b><button class="x" data-id="'+esc(x.id)+'" aria-label="Xóa">✕</button></div>'}).join(''):'<div class="empty">Chưa có khoản nào. Bấm + để thêm.</div>';
 }
+
 $('cal').onclick=function(e){var c=e.target.closest('.c');if(!c)return;sel=c.dataset.d;var d=new Date(sel+'T00:00:00');if(d.getMonth()!==view.getMonth())view=new Date(d.getFullYear(),d.getMonth(),1);render()};
 $('list').onclick=function(e){
   var b=e.target.closest('.x');if(!b)return;var id=b.dataset.id;
@@ -257,7 +258,6 @@ $('ok').onclick=function(){
   $('md').classList.remove('on');render();sync();
 };
 
-/* ---------- Cài đặt đồng bộ ---------- */
 $('gear').onclick=function(){$('su').value=cfg.url;$('sk').value=cfg.key;$('sm').classList.add('on')};
 $('sc').onclick=function(){$('sm').classList.remove('on')};
 $('sm').onclick=function(e){if(e.target===this)this.classList.remove('on')};
@@ -267,29 +267,18 @@ $('ss').onclick=function(){
   save();$('sm').classList.remove('on');render();sync();
 };
 
-/* ---------- PWA & Cài đặt về máy ---------- */
-if('serviceWorker' in navigator){
-  navigator.serviceWorker.register('./sw.js').catch(function(){});
-}
-var deferredPrompt=null;
-var btnInstall=$('btnInstall');
-window.addEventListener('beforeinstallprompt',function(e){
-  e.preventDefault();
-  deferredPrompt=e;
-  btnInstall.style.display='inline-block';
-});
+if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').catch(function(){})}
+var deferredPrompt=null,btnInstall=$('btnInstall');
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferredPrompt=e;btnInstall.style.display='inline-block'});
 btnInstall.addEventListener('click',function(){
   if(!deferredPrompt)return;
   deferredPrompt.prompt();
-  deferredPrompt.userChoice.then(function(choice){
-    if(choice.outcome==='accepted')btnInstall.style.display='none';
-    deferredPrompt=null;
-  });
+  deferredPrompt.userChoice.then(function(c){if(c.outcome==='accepted')btnInstall.style.display='none';deferredPrompt=null});
 });
 
 document.addEventListener('visibilitychange',function(){if(!document.hidden)sync()});
 setInterval(function(){if(!document.hidden)sync()},30000);
-render();setSt(cfg.url?'Đang kết nối…':'Chưa kết nối Google Sheet');sync();
+render();setSt(cfg.url?'Đang kết nối…':'Chưa cấu hình Sheet');sync();
 })();
 </script>
 </body>
