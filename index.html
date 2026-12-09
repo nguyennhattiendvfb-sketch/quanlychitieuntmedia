@@ -85,23 +85,9 @@ input{width:100%;padding:11px;border-radius:10px;border:1px solid var(--line);ba
 
 <script>
 (function(){
-// DÁN LINK APPS SCRIPT (/exec) CỦA BẠN VÀO ĐÂY:
-var SHEET_URL = 'https://script.google.com/macros/s/AKfycbwI6kc8i76MIHNa_6yMlj1KP7KjpdEC5uPFjWZUZ-J8wiP5wLK6_5BA7DkUCMftu5E/exec';
-var SHEET_KEY = '14102010';
-
-var KEY='ntm_chitieu_v1',DK='ntm_dels_v1',items=[],type='out';
+var KEY='ntm_chitieu_v1',items=[],type='out';
 try{items=JSON.parse(localStorage.getItem(KEY)||'[]')||[]}catch(e){items=[]}
-items=items.map(function(x){x.id=String(x.id);return x});
-var dels=[];try{dels=JSON.parse(localStorage.getItem(DK)||'[]')||[]}catch(e){dels=[]}
-var hasSheet=SHEET_URL.indexOf('https://script.google.com/')===0;
-if(hasSheet){items.forEach(function(x){if(x.p!==0)x.p=1})}
-
-function save(){
-  try{
-    localStorage.setItem(KEY,JSON.stringify(items));
-    localStorage.setItem(DK,JSON.stringify(dels));
-  }catch(e){}
-}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(items))}catch(e){}}
 var $=function(i){return document.getElementById(i)};
 var p2=function(n){return String(n).padStart(2,'0')};
 var iso=function(d){return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())};
@@ -111,62 +97,6 @@ var ICONS=[[/ăn|uống|cơm|cafe|cà phê|trà|nước/i,'🍜'],[/đi lại|x�
 function icon(it){for(var i=0;i<ICONS.length;i++)if(ICONS[i][0].test(it.name))return ICONS[i][1];return it.type==='in'?'💵':'💸'}
 function sums(prefix){var a=0,b=0;items.forEach(function(x){if(x.date.indexOf(prefix)===0){x.type==='in'?a+=x.amount:b+=x.amount}});return[a,b]}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
-
-var busy=false,again=false;
-function api(body){
-  return fetch(SHEET_URL,{
-    method:'POST',
-    redirect:'follow',
-    headers:{'Content-Type':'text/plain;charset=utf-8'},
-    body:JSON.stringify(Object.assign({key:SHEET_KEY},body))
-  }).then(function(r){return r.text()}).then(function(txt){
-    var j=JSON.parse(txt);
-    if(!j.ok)throw new Error(j.error||'err');
-    return j;
-  });
-}
-function sync(){
-  if(!hasSheet)return Promise.resolve();
-  if(busy){again=true;return Promise.resolve()}
-  busy=true;
-  var chain=Promise.resolve();
-  dels.slice().forEach(function(id){
-    chain=chain.then(function(){
-      return api({action:'delete',id:id}).then(function(){
-        dels=dels.filter(function(x){return x!==id});
-        save();
-      });
-    });
-  });
-  items.filter(function(x){return x.p}).forEach(function(it){
-    chain=chain.then(function(){
-      var c=Object.assign({},it);delete c.p;
-      return api({action:'upsert',item:c}).then(function(){
-        it.p=0;
-        save();
-      });
-    });
-  });
-  return chain.then(function(){
-    var sep=SHEET_URL.indexOf('?')<0?'?':'&';
-    return fetch(SHEET_URL+sep+'key='+encodeURIComponent(SHEET_KEY)+'&t='+Date.now(),{
-      method:'GET',
-      redirect:'follow'
-    }).then(function(r){return r.text()});
-  }).then(function(txt){
-    var j=JSON.parse(txt);
-    if(!j.ok)return;
-    var pending=items.filter(function(x){return x.p});
-    var pMap={};pending.forEach(function(x){pMap[x.id]=1});
-    var remote=(j.items||[]).filter(function(x){return dels.indexOf(x.id)<0&&!pMap[x.id]});
-    items=remote.concat(pending);
-    save();render();
-  }).catch(function(){}).then(function(){
-    busy=false;
-    if(again){again=false;sync()}
-  });
-}
-
 function render(){
   var y=view.getFullYear(),m=view.getMonth(),last=new Date(y,m+1,0).getDate();
   $('mt').innerHTML=p2(m+1)+'/'+y+'<small>(01/'+p2(m+1)+' – '+last+'/'+p2(m+1)+')</small>';
@@ -191,7 +121,7 @@ function renderDay(){
   $('list').innerHTML=L.length?L.map(function(x){return'<div class="it"><div class="ic">'+icon(x)+'</div><div class="nm">'+esc(x.name)+'</div><b class="'+x.type+'">'+(x.type==='in'?'+':'-')+fmt(x.amount)+'</b><button class="x" data-id="'+x.id+'" aria-label="Xóa">✕</button></div>'}).join(''):'<div class="empty">Chưa có khoản nào. Bấm + để thêm.</div>';
 }
 $('cal').onclick=function(e){var c=e.target.closest('.c');if(!c)return;sel=c.dataset.d;var d=new Date(sel+'T00:00:00');if(d.getMonth()!==view.getMonth())view=new Date(d.getFullYear(),d.getMonth(),1);render()};
-$('list').onclick=function(e){var b=e.target.closest('.x');if(!b)return;var id=String(b.dataset.id);items=items.filter(function(x){return String(x.id)!==id});if(hasSheet&&dels.indexOf(id)<0)dels.push(id);save();render();sync()};
+$('list').onclick=function(e){var b=e.target.closest('.x');if(!b)return;items=items.filter(function(x){return String(x.id)!==b.dataset.id});save();render()};
 $('prev').onclick=function(){view=new Date(view.getFullYear(),view.getMonth()-1,1);render()};
 $('next').onclick=function(){view=new Date(view.getFullYear(),view.getMonth()+1,1);render()};
 function setType(t){type=t;$('tOut').className=t==='out'?'on out':'';$('tIn').className=t==='in'?'on in':'';chips()}
@@ -212,13 +142,11 @@ $('ok').onclick=function(){
   if(!n){$('fn').focus();return}
   if(!a){$('fa').focus();return}
   if(!d)d=sel;
-  items.push({id:String(Date.now()+Math.floor(Math.random()*1000)),date:d,type:type,name:n,amount:a,p:hasSheet?1:0});
+  items.push({id:Date.now()+Math.floor(Math.random()*1000),date:d,type:type,name:n,amount:a});
   save();sel=d;var dd=new Date(d+'T00:00:00');view=new Date(dd.getFullYear(),dd.getMonth(),1);
-  $('md').classList.remove('on');render();sync();
+  $('md').classList.remove('on');render();
 };
-document.addEventListener('visibilitychange',function(){if(!document.hidden)sync()});
-setInterval(function(){if(!document.hidden)sync()},30000);
-render();sync();
+render();
 })();
 </script>
 </body>
