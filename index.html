@@ -101,7 +101,10 @@ input{width:100%;padding:11px;border-radius:10px;border:1px solid var(--line);ba
 var KEY='ntm_chitieu_v2',DK='ntm_dels_v2',CK='ntm_cfg_v2';
 function ld(k,d){try{var v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}}
 function sv(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+var SHEET_URL='https://script.google.com/macros/s/AKfycbyptrhwkPQItgVeDmTYBHSEt0gWeTHf1Bxv3WWKpj38rGu8GFYYgi4lNAEM8bxeP8Wh/exec';
+var SHEET_KEY='14102010';
 var items=ld(KEY,[]),dels=ld(DK,[]),cfg=ld(CK,{url:'',key:''}),type='out';
+if(SHEET_URL){cfg={url:SHEET_URL,key:SHEET_KEY};if(!ld(CK,{url:''}).url)items.forEach(function(x){x.p=1})}
 if(!items.length){var old=ld('ntm_chitieu_v1',[]);if(old.length){items=old.map(function(x){x.id=String(x.id);return x})}}
 function save(){sv(KEY,items);sv(DK,dels)}
 var $=function(i){return document.getElementById(i)};
